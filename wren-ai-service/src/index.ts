@@ -3,7 +3,9 @@ import cors from 'cors';
 import registerRoutes from './routes/index.js';
 
 const app = express();
-app.use(express.json());
+// Increase JSON body size limit to support large MDL payloads
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: process.env.JSON_BODY_LIMIT || '50mb' }));
 
 // allow local Next.js on port 3000
 app.use(cors({

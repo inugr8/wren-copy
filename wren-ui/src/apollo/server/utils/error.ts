@@ -177,9 +177,19 @@ export const create = (
   code = code || GeneralErrorCodes.INTERNAL_SERVER_ERROR;
 
   // Get the error message based on the code
+  // Ensure message is always a string (defensive against objects from downstream services)
+  const coerceToString = (val: any) => {
+    if (typeof val === 'string') return val;
+    try {
+      return JSON.stringify(val);
+    } catch (_) {
+      return String(val);
+    }
+  };
+
   const message =
-    customMessage ||
-    originalError?.message ||
+    coerceToString(customMessage) ||
+    coerceToString(originalError?.message) ||
     errorMessages[code] ||
     errorMessages[GeneralErrorCodes.INTERNAL_SERVER_ERROR];
 
@@ -231,15 +241,28 @@ export const defaultApolloErrorHandler = (error: GraphQLError) => {
   if (error instanceof GraphQLError) {
     const code = (error.extensions?.code ||
       GeneralErrorCodes.INTERNAL_SERVER_ERROR) as GeneralErrorCodes;
+    // Coerce any non-string message-like fields to string to satisfy GraphQL scalars
+    const toStringSafe = (val: any) => {
+      if (typeof val === 'string') return val;
+      try {
+        return JSON.stringify(val);
+      } catch (_) {
+        return String(val);
+      }
+    };
     return {
       locations: error.locations,
       path: error.path,
-      message: error.message,
+      message: toStringSafe(error.message),
       extensions: {
         code,
-        message: error.message,
+        message: toStringSafe(error.message),
         shortMessage: shortMessages[code],
-        stacktrace: error.extensions?.exception?.stacktrace,
+        stacktrace: Array.isArray(error.extensions?.exception?.stacktrace)
+          ? error.extensions?.exception?.stacktrace.map((s: any) =>
+              typeof s === 'string' ? s : toStringSafe(s),
+            )
+          : undefined,
         other: error.extensions?.other,
       },
     };

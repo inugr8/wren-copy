@@ -78,7 +78,8 @@ export class BaseRepository<T> implements IBasicRepository<T> {
 
   public async findAll(): Promise<T[]> {
     try {
-      return await this.knex.select('*').from(this.tableName);
+      const rows = await this.knex.select('*').from(this.tableName);
+      return rows.map((row) => this.transformFromDBData(row));
     } catch (err: any) {
       const msg = String(err?.message ?? '');
       if ((err?.code === 'SQLITE_ERROR' || msg.includes('SQLITE_ERROR')) && msg.includes('no such table')) {
@@ -88,11 +89,17 @@ export class BaseRepository<T> implements IBasicRepository<T> {
     }
   }
 
-  public async findAll(queryOptions?: IQueryOptions) {
+  public async findAllBy(
+    filter: Partial<T>,
+    queryOptions?: IQueryOptions,
+  ): Promise<T[]> {
     try {
-      return await this.knex.select('*').from(this.tableName);
+      const executer = queryOptions?.tx ? queryOptions.tx : this.knex;
+      const rows = await executer(this.tableName).where(
+        this.transformToDBData(filter),
+      );
+      return rows.map((row) => this.transformFromDBData(row));
     } catch (err: any) {
-      // Fast-unblock: if the table isn't created yet, act as empty
       const msg = String(err?.message ?? '');
       if ((err?.code === 'SQLITE_ERROR' || msg.includes('SQLITE_ERROR')) && msg.includes('no such table')) {
         return [];
@@ -100,7 +107,6 @@ export class BaseRepository<T> implements IBasicRepository<T> {
       throw err;
     }
   }
-    
 
   public async createOne(data: Partial<T>, queryOptions?: IQueryOptions) {
     const executer = queryOptions?.tx ? queryOptions.tx : this.knex;

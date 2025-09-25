@@ -44,9 +44,17 @@ logger.level = 'debug';
 
 const getAIServiceError = (error: any) => {
   const { data } = error.response || {};
+  const toStringSafe = (val: any) => {
+    if (typeof val === 'string') return val;
+    try {
+      return JSON.stringify(val);
+    } catch (_) {
+      return String(val);
+    }
+  };
   return data?.detail
-    ? `${error.message}, detail: ${data.detail}`
-    : error.message;
+    ? `${toStringSafe(error.message)}, detail: ${toStringSafe(data.detail)}`
+    : toStringSafe(error.message);
 };
 
 export interface IWrenAIAdaptor {
